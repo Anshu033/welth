@@ -3,7 +3,7 @@
 import aj from "@/lib/arcjet";
 import { db } from "@/lib/prisma";
 import { request } from "@arcjet/next";
-import { auth } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 
 // Decimal values ko normal number me convert karne ke liye
@@ -21,6 +21,44 @@ const serializeTransaction = (obj) => {
   return serialized;
 };
 
+// Get or create user in database
+async function getOrCreateUser(userId) {
+  const existingUser = await db.user.findUnique({
+    where: {
+      clerkUserId: userId,
+    },
+  });
+
+  if (existingUser) {
+    return existingUser;
+  }
+
+  const clerkUser = await currentUser();
+
+  if (!clerkUser) {
+    throw new Error("Unauthorized");
+  }
+
+  const email = clerkUser.emailAddresses[0]?.emailAddress;
+
+  if (!email) {
+    throw new Error("User email not found");
+  }
+
+  const user = await db.user.create({
+    data: {
+      clerkUserId: userId,
+      email,
+      name:
+        `${clerkUser.firstName || ""} ${clerkUser.lastName || ""}`.trim() ||
+        null,
+      imageUrl: clerkUser.imageUrl,
+    },
+  });
+
+  return user;
+}
+
 // Get all user accounts
 export async function getUserAccounts() {
   const { userId } = await auth();
@@ -29,15 +67,7 @@ export async function getUserAccounts() {
     throw new Error("Unauthorized");
   }
 
-  const user = await db.user.findUnique({
-    where: {
-      clerkUserId: userId,
-    },
-  });
-
-  if (!user) {
-    throw new Error("User not found");
-  }
+  const user = await getOrCreateUser(userId);
 
   try {
     const accounts = await db.account.findMany({
@@ -95,23 +125,13 @@ export async function createAccount(data) {
           },
         });
 
-        throw new Error(
-          "Too many requests. Please try again later."
-        );
+        throw new Error("Too many requests. Please try again later.");
       }
 
       throw new Error("Request blocked");
     }
 
-    const user = await db.user.findUnique({
-      where: {
-        clerkUserId: userId,
-      },
-    });
-
-    if (!user) {
-      throw new Error("User not found");
-    }
+    const user = await getOrCreateUser(userId);
 
     // Convert balance to float before saving
     const balanceFloat = parseFloat(data.balance);
@@ -177,15 +197,7 @@ export async function getDashboardData() {
     throw new Error("Unauthorized");
   }
 
-  const user = await db.user.findUnique({
-    where: {
-      clerkUserId: userId,
-    },
-  });
-
-  if (!user) {
-    throw new Error("User not found");
-  }
+  const user = await getOrCreateUser(userId);
 
   // Get all user transactions
   const transactions = await db.transaction.findMany({
