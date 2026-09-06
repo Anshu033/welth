@@ -1,36 +1,168 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# 💰 Welth — AI-Powered Personal Finance Management Platform
 
-## Getting Started
+Welth is a full-stack personal finance management platform designed to help users track, manage, and understand their finances from a single dashboard.
 
-First, run the development server:
+It combines **financial tracking, AI-powered receipt scanning, budgeting, analytics, recurring transactions, automated reports, and security features** into one modern web application.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+🔗 **Live Demo:** [https://welth-eight-jet.vercel.app/](https://welth-eight-jet.vercel.app/)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## ✨ Features
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 💳 Account & Transaction Management
+- Create and manage multiple financial accounts
+- Support for Current and Savings accounts
+- Track Income and Expense transactions
+- Create, edit, and delete transactions
+- Automatic account balance updates
+- Set and manage a default account
 
-## Learn More
+### 🤖 AI Receipt Scanner
+- Upload a receipt directly from the transaction page
+- Gemini AI analyzes the receipt
+- Automatically extracts:
+  - Amount
+  - Date
+  - Merchant
+  - Category
+  - Description
+- Extracted information is automatically populated into the transaction form
 
-To learn more about Next.js, take a look at the following resources:
+### 📊 Financial Analytics
+- Dashboard overview of financial activity
+- Recent transactions
+- Monthly expense breakdown
+- Category-based expense analytics
+- Account-level transaction history
+- Income, expenses, and net balance analysis
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 💰 Budget Management
+- Set a personal budget
+- Track spending against the budget
+- Monitor budget usage
+- Automated budget alerts when spending reaches the configured threshold
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 🔄 Recurring Transactions
+- Create recurring transactions
+- Support for:
+  - Daily
+  - Weekly
+  - Monthly
+  - Yearly
+- Automatically process recurring transactions using background jobs
 
-## Deploy on Vercel
+### 🧠 Automated AI Financial Reports
+- Scheduled monthly financial reports
+- Financial data is analyzed using Gemini AI
+- AI-generated insights help users understand their spending patterns
+- Reports can be delivered through email
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 🔐 Authentication & Security
+- Secure user authentication with Clerk
+- Arcjet-powered request protection
+- Rate limiting
+- Bot detection
+- Security checks for protected application routes
 
+### ⚡ Background Automation
+Inngest handles scheduled and background workflows including:
+- Recurring transactions
+- Monthly financial reports
+- Budget monitoring
+- Automated email notifications
+
+---
+
+## 🛠️ Tech Stack
+
+### Frontend
+- Next.js
+- React
+- JavaScript
+- Tailwind CSS
+- Recharts
+
+### Backend
+- Next.js Server Actions
+- Prisma ORM
+- PostgreSQL
+
+### Authentication & Security
+- Clerk
+- Arcjet
+
+### AI
+- Google Gemini
+
+### Automation
+- Inngest
+
+### Email
+- Resend
+
+### Deployment
+- Vercel
+
+---
+
+## 🏗️ Architecture
+
+```text
+                         ┌─────────────────┐
+                         │      User       │
+                         └────────┬────────┘
+                                  │
+                                  ▼
+                         ┌─────────────────┐
+                         │    Next.js      │
+                         │  React Frontend │
+                         └────────┬────────┘
+                                  │
+                    ┌─────────────┴─────────────┐
+                    │                           │
+                    ▼                           ▼
+              ┌───────────┐              ┌───────────┐
+              │   Clerk   │              │  Arcjet   │
+              │   Auth    │              │ Security  │
+              └───────────┘              └───────────┘
+                    │
+                    ▼
+             ┌──────────────┐
+             │ Server       │
+             │ Actions      │
+             └──────┬───────┘
+                    │
+                    ▼
+             ┌──────────────┐
+             │    Prisma    │
+             │     ORM      │
+             └──────┬───────┘
+                    │
+                    ▼
+             ┌──────────────┐
+             │ PostgreSQL   │
+             └──────────────┘
+
+       ┌──────────────┐
+       │  Gemini AI   │
+       └──────┬───────┘
+              │
+       Receipt Scanning
+       Financial Insights
+
+       ┌──────────────┐
+       │   Inngest    │
+       └──────┬───────┘
+              │
+       ┌──────┼───────────────┐
+       ▼      ▼               ▼
+  Recurring  Budget       Monthly Reports
+ Transactions Alerts
+              │
+              ▼
+        ┌───────────┐
+        │  Resend   │
+        │   Email   │
+        └───────────┘
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
