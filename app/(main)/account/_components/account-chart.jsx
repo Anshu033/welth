@@ -1,194 +1,72 @@
 "use client";
 
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-
 import { useMemo, useState } from "react";
-
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { axisTick, compact, tooltipStyle } from "@/components/app/dashboard-charts";
+import { EmptyState } from "@/components/app/primitives";
+import { formatMoney, formatSigned } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export function AccountChart({ transactions }) {
   const [period, setPeriod] = useState("30");
 
-  const chartData = useMemo(() => {
-    const days = parseInt(period);
-
-    const filteredTransactions = transactions.filter((transaction) => {
-      const transactionDate = new Date(transaction.date);
-
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - days);
-
-      return transactionDate >= cutoffDate;
-    });
-
+  const data = useMemo(() => {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - Number(period));
     const grouped = {};
-
-    filteredTransactions.forEach((transaction) => {
-      const date = new Date(transaction.date).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
+    // Oldest first, so the groups come out in date order.
+    [...transactions]
+      .filter((t) => new Date(t.date) >= cutoff)
+      .sort((a, b) => new Date(a.date) - new Date(b.date))
+      .forEach((t) => {
+        const date = new Date(t.date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+        grouped[date] ??= { date, income: 0, expense: 0 };
+        grouped[date][t.type === "INCOME" ? "income" : "expense"] += t.amount;
       });
-
-      if (!grouped[date]) {
-        grouped[date] = {
-          date,
-          income: 0,
-          expense: 0,
-        };
-      }
-
-      if (transaction.type === "INCOME") {
-        grouped[date].income += Number(transaction.amount);
-      } else {
-        grouped[date].expense += Number(transaction.amount);
-      }
-    });
-
-    return Object.values(grouped).reverse();
+    return Object.values(grouped);
   }, [transactions, period]);
 
-  const totalIncome = chartData.reduce(
-    (sum, item) => sum + item.income,
-    0
-  );
-
-  const totalExpenses = chartData.reduce(
-    (sum, item) => sum + item.expense,
-    0
-  );
-
-  const net = totalIncome - totalExpenses;
+  const income = data.reduce((s, d) => s + d.income, 0);
+  const expense = data.reduce((s, d) => s + d.expense, 0);
 
   return (
-    <Card className="!border !border-gray-300 !ring-0 !outline-none shadow-sm">
-      <CardHeader className="p-6 pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-base font-medium">
-            Transaction Overview
-          </CardTitle>
-
-          <select
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-            className="h-9 w-[145px] rounded-md border bg-background px-3 text-sm outline-none"
-          >
-            <option value="7">Last 7 Days</option>
-            <option value="30">Last Month</option>
-            <option value="90">Last 3 Months</option>
-            <option value="180">Last 6 Months</option>
-            <option value="365">Last Year</option>
-          </select>
-        </div>
-      </CardHeader>
-
-      <CardContent className="px-6 pb-6 pt-2">
-
-        {/* Summary */}
-        <div className="mb-6 grid grid-cols-3 text-center">
-          <div>
-            <p className="text-sm text-muted-foreground">
-              Total Income
-            </p>
-
-            <p className="mt-1 text-xl font-bold text-green-500">
-              ${totalIncome.toFixed(2)}
-            </p>
+    <div className="panel flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-title-lg">Transaction Overview</h3>
+        <select aria-label="Chart period" className="control !w-auto !text-label-md" value={period} onChange={(e) => setPeriod(e.target.value)}>
+          <option value="7">Last 7 days</option>
+          <option value="30">Last month</option>
+          <option value="90">Last 3 months</option>
+          <option value="180">Last 6 months</option>
+          <option value="365">Last year</option>
+        </select>
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        {[
+          ["Income", formatMoney(income), "text-positive"],
+          ["Expenses", formatMoney(expense), "text-negative"],
+          ["Net", formatSigned(income - expense), income >= expense ? "text-positive" : "text-negative"],
+        ].map(([label, value, color]) => (
+          <div key={label}>
+            <p className="text-label-md text-muted-foreground">{label}</p>
+            <p className={cn("break-all font-mono text-title-md", color)}>{value}</p>
           </div>
-
-          <div>
-            <p className="text-sm text-muted-foreground">
-              Total Expenses
-            </p>
-
-            <p className="mt-1 text-xl font-bold text-red-500">
-              ${totalExpenses.toFixed(2)}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-sm text-muted-foreground">
-              Net
-            </p>
-
-            <p
-              className={`mt-1 text-xl font-bold ${
-                net >= 0 ? "text-green-500" : "text-red-500"
-              }`}
-            >
-              ${net.toFixed(2)}
-            </p>
-          </div>
-        </div>
-
-        {/* Chart */}
-        <div className="h-[300px] w-full">
+        ))}
+      </div>
+      {data.length === 0 ? <EmptyState title="No transactions in this period" /> : (
+        <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={chartData}
-              margin={{
-                top: 5,
-                right: 10,
-                left: 0,
-                bottom: 5,
-              }}
-            >
-              <CartesianGrid strokeDasharray="3 3" />
-
-              <XAxis
-                dataKey="date"
-                tick={{ fontSize: 12 }}
-              />
-
-              <YAxis
-                tick={{ fontSize: 12 }}
-              />
-
-              <Tooltip formatter={(value) =>[`$${value}`,undefined]} />
-
-              <Bar
-                dataKey="income"
-                name="Income"
-                fill="#5BC46A"
-                radius={[4, 4, 0, 0]}
-              />
-
-              <Bar
-                dataKey="expense"
-                name="Expense"
-                fill="#EF5350"
-                radius={[4, 4, 0, 0]}
-              />
+            <BarChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+              <CartesianGrid stroke="#37332D" strokeDasharray="4 4" vertical={false} />
+              <XAxis dataKey="date" tick={axisTick} axisLine={false} tickLine={false} />
+              <YAxis tick={axisTick} axisLine={false} tickLine={false} tickFormatter={compact} />
+              <Tooltip {...tooltipStyle} formatter={(v) => formatMoney(v)} />
+              <Bar dataKey="income" name="Income" fill="#69C69A" radius={[4, 4, 0, 0]} maxBarSize={22} />
+              <Bar dataKey="expense" name="Expenses" fill="#E9AD57" radius={[4, 4, 0, 0]} maxBarSize={22} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-
-        {/* Legend */}
-        <div className="mt-3 flex items-center justify-center gap-6">
-          <div className="flex items-center gap-2 text-sm">
-            <span className="h-3 w-3 rounded-sm bg-green-500" />
-            <span>Income</span>
-          </div>
-
-          <div className="flex items-center gap-2 text-sm">
-            <span className="h-3 w-3 rounded-sm bg-red-500" />
-            <span>Expense</span>
-          </div>
-        </div>
-
-      </CardContent>
-    </Card>
+      )}
+    </div>
   );
 }

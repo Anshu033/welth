@@ -6,6 +6,10 @@ const isProtectedRoute = createRouteMatcher([
   "/dashboard(.*)",
   "/account(.*)",
   "/transaction(.*)",
+  "/budgets(.*)",
+  "/insights(.*)",
+  "/scanner(.*)",
+  "/settings(.*)",
 ]);
 
 // Create Arcjet middleware

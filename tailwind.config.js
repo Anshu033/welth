@@ -1,11 +1,60 @@
 /** @type {import('tailwindcss').Config} */
+// Warm Graphite + Amber theme, mapped onto the Stitch design tokens.
 module.exports = {
+  darkMode: "class",
   content: [
     "./app/**/*.{js,jsx,ts,tsx}",
     "./components/**/*.{js,jsx,ts,tsx}",
   ],
   theme: {
-    extend: {},
+    extend: {
+      colors: {
+        background: "#171717",
+        shell: "#1C1C1C",
+        card: { DEFAULT: "#242424", foreground: "#F5F3EF" },
+        elevated: "#2B2B2B",
+        foreground: "#F5F3EF",
+        primary: { DEFAULT: "#E9AD57", foreground: "#1F1608" },
+        gold: "#F5C982",
+        "amber-soft": "#3A2F1E",
+        muted: { DEFAULT: "#2B2B2B", foreground: "#A7A29A" },
+        border: "#37332D",
+        input: "#37332D",
+        ring: "#E9AD57",
+        positive: { DEFAULT: "#69C69A", soft: "#1F3329" },
+        negative: { DEFAULT: "#E47F72", soft: "#3A2321" },
+        warning: { DEFAULT: "#E08A4A", soft: "#3A281C" },
+        secondary: { DEFAULT: "#2B2B2B", foreground: "#F5F3EF" },
+        accent: { DEFAULT: "#2B2B2B", foreground: "#F5F3EF" },
+        destructive: { DEFAULT: "#E47F72", foreground: "#1F0D0B" },
+        popover: { DEFAULT: "#2B2B2B", foreground: "#F5F3EF" },
+      },
+      borderRadius: { sm: "6px", DEFAULT: "8px", md: "12px", lg: "16px", xl: "24px" },
+      fontFamily: {
+        sans: ['"Inter Variable"', "Inter", "system-ui", "sans-serif"],
+        mono: ['"JetBrains Mono Variable"', "ui-monospace", "monospace"],
+      },
+      fontSize: {
+        display: ["48px", { lineHeight: "54px", letterSpacing: "-1px", fontWeight: "700" }],
+        "display-sm": ["32px", { lineHeight: "38px", letterSpacing: "-0.6px", fontWeight: "700" }],
+        "headline-lg": ["28px", { lineHeight: "36px", letterSpacing: "-0.4px", fontWeight: "600" }],
+        "headline-md": ["22px", { lineHeight: "28px", letterSpacing: "-0.25px", fontWeight: "600" }],
+        "title-lg": ["18px", { lineHeight: "26px", letterSpacing: "-0.15px", fontWeight: "600" }],
+        "title-md": ["16px", { lineHeight: "24px", fontWeight: "600" }],
+        "body-lg": ["16px", { lineHeight: "24px" }],
+        "body-md": ["14px", { lineHeight: "20px" }],
+        "body-sm": ["12px", { lineHeight: "16px", letterSpacing: "0.1px" }],
+        "label-lg": ["14px", { lineHeight: "20px", letterSpacing: "0.1px", fontWeight: "600" }],
+        "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.2px", fontWeight: "500" }],
+        "mono-lg": ["28px", { lineHeight: "34px", letterSpacing: "-0.5px", fontWeight: "600" }],
+        "mono-md": ["15px", { lineHeight: "22px", fontWeight: "500" }],
+        "mono-sm": ["12px", { lineHeight: "16px", letterSpacing: "0.2px", fontWeight: "500" }],
+      },
+      keyframes: {
+        sweep: { "0%, 100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(318px)" } },
+      },
+      animation: { sweep: "sweep 2.4s ease-in-out infinite" },
+    },
   },
   plugins: [],
 };

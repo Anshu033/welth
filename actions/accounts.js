@@ -69,10 +69,9 @@ export async function bulkDeleteTransactions(transactionIds) {
 
     // Group transactions by account to update balances
     const accountBalanceChanges = transactions.reduce((acc, transaction) => {
-      const change =
-        transaction.type === "EXPENSE"
-          ? transaction.amount
-          : -transaction.amount;
+      // Convert Decimal to a number first: adding Decimals with "+" concatenates strings.
+      const amount = transaction.amount.toNumber();
+      const change = transaction.type === "EXPENSE" ? amount : -amount;
       acc[transaction.accountId] = (acc[transaction.accountId] || 0) + change;
       return acc;
     }, {});
@@ -102,8 +101,7 @@ export async function bulkDeleteTransactions(transactionIds) {
       }
     });
 
-    revalidatePath("/dashboard");
-    revalidatePath("/account/[id]");
+    revalidatePath("/", "layout");
 
     return { success: true };
   } catch (error) {
@@ -124,26 +122,20 @@ export async function updateDefaultAccount(accountId) {
       throw new Error("User not found");
     }
 
-    // First, unset any existing default account
-    await db.account.updateMany({
-      where: {
-        userId: user.id,
-        isDefault: true,
-      },
-      data: { isDefault: false },
-    });
+    // Swap the default atomically, so a failure can't leave none selected.
+    const [, account] = await db.$transaction([
+      db.account.updateMany({
+        where: { userId: user.id, isDefault: true },
+        data: { isDefault: false },
+      }),
+      db.account.update({
+        where: { id: accountId, userId: user.id },
+        data: { isDefault: true },
+      }),
+    ]);
 
-    // Then set the new default account
-    const account = await db.account.update({
-      where: {
-        id: accountId,
-        userId: user.id,
-      },
-      data: { isDefault: true },
-    });
-
-    revalidatePath("/dashboard");
-    return { success: true, data: serializeTransaction(account) };
+    revalidatePath("/", "layout");
+    return { success: true, data: serializeDecimal(account) };
   } catch (error) {
     return { success: false, error: error.message };
   }

@@ -1,17 +1,10 @@
-const AuthLayout = ({ children }) => {
-  return (
-    <div
-      style={{
-        minHeight: "100vh",
-        width: "100%",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {children}
-    </div>
-  );
-};
+import { Logo } from "@/components/app/primitives";
+
+const AuthLayout = ({ children }) => (
+  <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background p-4">
+    <Logo />
+    {children}
+  </main>
+);
 
 export default AuthLayout;

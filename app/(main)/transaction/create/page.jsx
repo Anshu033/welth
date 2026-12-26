@@ -1,37 +1,31 @@
-import { getUserAccounts } from "@/actions/dashboard";
-
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { getFinanceData } from "@/lib/data";
 import { defaultCategories } from "@/data/categories";
-
+import { EmptyState } from "@/components/app/primitives";
 import { AddTransactionForm } from "../_components/transaction-form";
 
-import { getTransaction } from "@/actions/transaction";
+export const maxDuration = 60;
 
 export default async function AddTransactionPage({ searchParams }) {
-  const accounts = await getUserAccounts();
+  const { edit } = await searchParams;
+  const { accounts, transactions } = await getFinanceData();
 
-  const editId = searchParams?.edit;
-
-  let initialData = null;
-
-  if (editId) {
-    const transaction = await getTransaction(editId);
-    initialData = transaction;
-  }
+  const initialData = edit ? transactions.find((t) => t.id === edit) : null;
+  if (edit && !initialData) notFound();
 
   return (
-    <div className="max-w-3xl mx-auto px-5">
-      <div className="flex justify-center md:justify-normal mb-8">
-        <h1 className="text-5xl gradient-title">
-          {editId ? "Edit" : "Add"} Transaction
-        </h1>
-      </div>
-
-      <AddTransactionForm
-        accounts={accounts}
-        categories={defaultCategories}
-        editMode={!!editId}
-        initialData={initialData}
-      />
+    <div className="mx-auto w-full max-w-3xl">
+      <h2 className="mb-4 text-headline-md">{edit ? "Edit" : "Add"} Transaction</h2>
+      {accounts.length === 0 ? (
+        <div className="panel">
+          <EmptyState title="Create an account first">
+            <Link href="/dashboard" className="text-gold hover:underline">Go to the dashboard</Link>
+          </EmptyState>
+        </div>
+      ) : (
+        <AddTransactionForm key={edit ?? "new"} accounts={accounts} categories={defaultCategories} editMode={!!edit} initialData={initialData} />
+      )}
     </div>
   );
 }

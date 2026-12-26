@@ -3,7 +3,9 @@
 import aj from "@/lib/arcjet";
 import { db } from "@/lib/prisma";
 import { request } from "@arcjet/next";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { getOrCreateUser } from "@/lib/user";
+import { accountSchema } from "@/app/lib/schema";
 import { revalidatePath } from "next/cache";
 
 // Decimal values ko normal number me convert karne ke liye
@@ -20,44 +22,6 @@ const serializeTransaction = (obj) => {
 
   return serialized;
 };
-
-// Get or create user in database
-async function getOrCreateUser(userId) {
-  const existingUser = await db.user.findUnique({
-    where: {
-      clerkUserId: userId,
-    },
-  });
-
-  if (existingUser) {
-    return existingUser;
-  }
-
-  const clerkUser = await currentUser();
-
-  if (!clerkUser) {
-    throw new Error("Unauthorized");
-  }
-
-  const email = clerkUser.emailAddresses[0]?.emailAddress;
-
-  if (!email) {
-    throw new Error("User email not found");
-  }
-
-  const user = await db.user.create({
-    data: {
-      clerkUserId: userId,
-      email,
-      name:
-        `${clerkUser.firstName || ""} ${clerkUser.lastName || ""}`.trim() ||
-        null,
-      imageUrl: clerkUser.imageUrl,
-    },
-  });
-
-  return user;
-}
 
 // Get all user accounts
 export async function getUserAccounts() {
@@ -92,6 +56,7 @@ export async function getUserAccounts() {
     return serializedAccounts;
   } catch (error) {
     console.error(error.message);
+    throw new Error("Couldn't load your accounts");
   }
 }
 
@@ -132,6 +97,9 @@ export async function createAccount(data) {
     }
 
     const user = await getOrCreateUser(userId);
+
+    // Validate on the server too; this also drops unexpected fields.
+    data = accountSchema.parse(data);
 
     // Convert balance to float before saving
     const balanceFloat = parseFloat(data.balance);
@@ -178,7 +146,7 @@ export async function createAccount(data) {
     // Serialize account before returning
     const serializedAccount = serializeTransaction(account);
 
-    revalidatePath("/dashboard");
+    revalidatePath("/", "layout");
 
     return {
       success: true,

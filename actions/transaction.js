@@ -6,8 +6,40 @@ import { revalidatePath } from "next/cache";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import aj from "@/lib/arcjet";
 import { request } from "@arcjet/next";
+import { transactionSchema } from "@/app/lib/schema";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+
+const SCAN_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
+// Vercel rejects request bodies above ~4.5 MB, so stay safely under it.
+const MAX_SCAN_BYTES = 4 * 1024 * 1024;
+
+// Validate on the server too, and keep only the fields a client may set.
+function cleanTransaction(data) {
+  const parsed = transactionSchema.safeParse({
+    ...data,
+    amount: String(data?.amount ?? ""),
+    date: new Date(data?.date),
+    recurringInterval: data?.recurringInterval || undefined,
+    description: data?.description ?? undefined,
+  });
+  if (!parsed.success) throw new Error(parsed.error.issues[0].message);
+  const amount = Number(parsed.data.amount);
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error("Amount must be greater than 0");
+  return {
+    ...parsed.data,
+    amount,
+    recurringInterval: parsed.data.isRecurring ? parsed.data.recurringInterval : null,
+  };
+}
+
+async function enforceRateLimit(userId) {
+  const decision = await aj.protect(await request(), { userId, requested: 1 });
+  if (!decision.isDenied()) return;
+  throw new Error(
+    decision.reason.isRateLimit() ? "Too many requests. Please try again later." : "Request blocked"
+  );
+}
 
 const serializeAmount = (obj) => ({
   ...obj,
@@ -20,31 +52,8 @@ export async function createTransaction(data) {
     const { userId } = await auth();
     if (!userId) throw new Error("Unauthorized");
 
-    // Get request data for ArcJet
-    const req = await request();
-
-    // Check rate limit
-    const decision = await aj.protect(req, {
-      userId,
-      requested: 1, // Specify how many tokens to consume
-    });
-
-    if (decision.isDenied()) {
-      if (decision.reason.isRateLimit()) {
-        const { remaining, reset } = decision.reason;
-        console.error({
-          code: "RATE_LIMIT_EXCEEDED",
-          details: {
-            remaining,
-            resetInSeconds: reset,
-          },
-        });
-
-        throw new Error("Too many requests. Please try again later.");
-      }
-
-      throw new Error("Request blocked");
-    }
+    await enforceRateLimit(userId);
+    data = cleanTransaction(data);
 
     const user = await db.user.findUnique({
       where: { clerkUserId: userId },
@@ -65,9 +74,7 @@ export async function createTransaction(data) {
       throw new Error("Account not found");
     }
 
-    // Calculate new balance
     const balanceChange = data.type === "EXPENSE" ? -data.amount : data.amount;
-    const newBalance = account.balance.toNumber() + balanceChange;
 
     // Create transaction and update account balance
     const transaction = await db.$transaction(async (tx) => {
@@ -84,14 +91,13 @@ export async function createTransaction(data) {
 
       await tx.account.update({
         where: { id: data.accountId },
-        data: { balance: newBalance },
+        data: { balance: { increment: balanceChange } },
       });
 
       return newTransaction;
     });
 
-    revalidatePath("/dashboard");
-    revalidatePath(`/account/${transaction.accountId}`);
+    revalidatePath("/", "layout");
 
     return { success: true, data: serializeAmount(transaction) };
   } catch (error) {
@@ -132,37 +138,25 @@ export async function updateTransaction(id, data) {
 
     if (!user) throw new Error("User not found");
 
-    // Get original transaction to calculate balance change
-    const originalTransaction = await db.transaction.findUnique({
-      where: {
-        id,
-        userId: user.id,
-      },
-      include: {
-        account: true,
-      },
+    data = cleanTransaction(data);
+
+    const original = await db.transaction.findUnique({
+      where: { id, userId: user.id },
     });
+    if (!original) throw new Error("Transaction not found");
 
-    if (!originalTransaction) throw new Error("Transaction not found");
+    const target = await db.account.findUnique({
+      where: { id: data.accountId, userId: user.id },
+    });
+    if (!target) throw new Error("Account not found");
 
-    // Calculate balance changes
-    const oldBalanceChange =
-      originalTransaction.type === "EXPENSE"
-        ? -originalTransaction.amount.toNumber()
-        : originalTransaction.amount.toNumber();
+    const signed = (type, amount) => (type === "EXPENSE" ? -amount : amount);
+    const oldChange = signed(original.type, original.amount.toNumber());
+    const newChange = signed(data.type, data.amount);
 
-    const newBalanceChange =
-      data.type === "EXPENSE" ? -data.amount : data.amount;
-
-    const netBalanceChange = newBalanceChange - oldBalanceChange;
-
-    // Update transaction and account balance in a transaction
     const transaction = await db.$transaction(async (tx) => {
       const updated = await tx.transaction.update({
-        where: {
-          id,
-          userId: user.id,
-        },
+        where: { id, userId: user.id },
         data: {
           ...data,
           nextRecurringDate:
@@ -172,21 +166,20 @@ export async function updateTransaction(id, data) {
         },
       });
 
-      // Update account balance
+      // Undo the old effect on the old account, then apply the new one.
+      await tx.account.update({
+        where: { id: original.accountId },
+        data: { balance: { increment: -oldChange } },
+      });
       await tx.account.update({
         where: { id: data.accountId },
-        data: {
-          balance: {
-            increment: netBalanceChange,
-          },
-        },
+        data: { balance: { increment: newChange } },
       });
 
       return updated;
     });
 
-    revalidatePath("/dashboard");
-    revalidatePath(`/account/${data.accountId}`);
+    revalidatePath("/", "layout");
 
     return { success: true, data: serializeAmount(transaction) };
   } catch (error) {
@@ -210,8 +203,8 @@ export async function getUserTransactions(query = {}) {
 
     const transactions = await db.transaction.findMany({
       where: {
-        userId: user.id,
         ...query,
+        userId: user.id,
       },
       include: {
         account: true,
@@ -228,8 +221,17 @@ export async function getUserTransactions(query = {}) {
 }
 
 // Scan Receipt
-export async function scanReceipt(file) {
+export async function scanReceipt(formData) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const file = formData.get("file");
+  if (!file || typeof file === "string") return { error: "Choose a receipt file first." };
+  if (!SCAN_TYPES.includes(file.type)) return { error: "Use a JPG, PNG, WebP, HEIC or PDF file." };
+  if (file.size > MAX_SCAN_BYTES) return { error: "The file must be smaller than 4 MB." };
+
   try {
+    await enforceRateLimit(userId);
     const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash" });
 
     // Convert File to ArrayBuffer
@@ -243,6 +245,7 @@ export async function scanReceipt(file) {
       - Date (in ISO format)
       - Description or items purchased (brief summary)
       - Merchant/store name
+      - Tax amount if printed, and the number of line items
       - Suggested category (one of: housing,transportation,groceries,utilities,entertainment,food,shopping,healthcare,education,personal,travel,insurance,gifts,bills,other-expense )
       
       Only respond with valid JSON in this exact format:
@@ -251,7 +254,9 @@ export async function scanReceipt(file) {
         "date": "ISO date string",
         "description": "string",
         "merchantName": "string",
-        "category": "string"
+        "category": "string",
+        "tax": number or null,
+        "lineItems": number
       }
 
       If its not a recipt, return an empty object
@@ -271,22 +276,24 @@ export async function scanReceipt(file) {
     const text = response.text();
     const cleanedText = text.replace(/```(?:json)?\n?/g, "").trim();
 
-    try {
-      const data = JSON.parse(cleanedText);
-      return {
-        amount: parseFloat(data.amount),
-        date: new Date(data.date),
-        description: data.description,
-        category: data.category,
-        merchantName: data.merchantName,
-      };
-    } catch (parseError) {
-      console.error("Error parsing JSON response:", parseError);
-      throw new Error("Invalid response format from Gemini");
+    const data = JSON.parse(cleanedText);
+    const amount = parseFloat(data.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { error: "No receipt total found. Try a clearer photo." };
     }
+    const date = new Date(data.date);
+    return {
+      amount,
+      date: Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10),
+      description: data.description || "",
+      category: data.category || "other-expense",
+      merchantName: data.merchantName || "",
+      tax: Number.isFinite(data.tax) ? data.tax : null,
+      lineItems: Number.isFinite(data.lineItems) ? data.lineItems : null,
+    };
   } catch (error) {
     console.error("Error scanning receipt:", error);
-    throw new Error("Failed to scan receipt");
+    return { error: "Couldn't read that receipt. Please try again." };
   }
 }
 
