@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Activity, Gauge, Loader2, RefreshCw, Repeat, Sparkles, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -47,7 +46,6 @@ const ago = (iso) => {
 };
 
 export function InsightsView({ userKey, suggestions, patterns, excess, health, count, accountCount }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [ai, setAi] = useState(null);
   const [dismissed, setDismissed] = useState([]);
@@ -82,7 +80,6 @@ export function InsightsView({ userKey, suggestions, patterns, excess, health, c
         if (result.error) return toast.error(result.error);
         setAi(result);
         store(aiKey, result);
-        router.refresh();
         toast.success("Analysis updated");
       } catch {
         toast.error("Couldn't run the analysis. Please try again.");

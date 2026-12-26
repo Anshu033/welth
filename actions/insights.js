@@ -38,7 +38,7 @@ export async function generateAiInsights() {
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     const model = genAI.getGenerativeModel({
       model: "gemini-3.5-flash",
-      generationConfig: { thinkingConfig: { thinkingLevel: "low" } },
+      generationConfig: { thinkingConfig: { thinkingLevel: "minimal" } },
     });
     const result = await model.generateContent(`
       You are a careful personal finance coach. The first month below is still in progress.
