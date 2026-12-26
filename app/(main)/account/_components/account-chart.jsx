@@ -8,7 +8,12 @@ import { formatMoney, formatSigned } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function AccountChart({ transactions }) {
-  const [period, setPeriod] = useState("30");
+  // Open on the shortest period that actually has data, so older history isn't shown as blank.
+  const [period, setPeriod] = useState(() => {
+    const newest = Math.max(...transactions.map((t) => new Date(t.date).getTime()));
+    const age = (Date.now() - newest) / 86400000;
+    return ["30", "90", "180", "365"].find((days) => age < Number(days)) ?? "36500";
+  });
 
   const data = useMemo(() => {
     const cutoff = new Date();
@@ -19,7 +24,7 @@ export function AccountChart({ transactions }) {
       .filter((t) => new Date(t.date) >= cutoff)
       .sort((a, b) => new Date(a.date) - new Date(b.date))
       .forEach((t) => {
-        const date = new Date(t.date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+        const date = new Date(t.date).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(Number(period) > 180 && { year: "2-digit" }) });
         grouped[date] ??= { date, income: 0, expense: 0 };
         grouped[date][t.type === "INCOME" ? "income" : "expense"] += t.amount;
       });
@@ -39,6 +44,7 @@ export function AccountChart({ transactions }) {
           <option value="90">Last 3 months</option>
           <option value="180">Last 6 months</option>
           <option value="365">Last year</option>
+          <option value="36500">All time</option>
         </select>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
