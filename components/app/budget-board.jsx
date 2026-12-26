@@ -67,7 +67,6 @@ export function BudgetBoard({ budget, spent, caps, spend, capsReady, accountName
         toast.success(message);
         setModal(null);
         if (preset) router.replace("/budgets");
-        router.refresh();
       } else {
         toast.error(result.error || "Something went wrong");
       }

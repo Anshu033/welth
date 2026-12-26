@@ -12,6 +12,8 @@ const nextConfig = {
   },
 
   experimental: {
+    // Reuse a visited page for 30s. Server actions call revalidatePath, which clears it.
+    staleTimes: { dynamic: 30 },
     serverActions:{
       bodySizeLimit: "5mb",
     },

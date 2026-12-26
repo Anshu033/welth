@@ -57,7 +57,6 @@ export function AddTransactionForm({ accounts, categories, editMode = false, ini
         : await createTransaction(payload);
       toast.success(editMode ? "Transaction updated" : "Transaction created");
       router.push(`/account/${result.data.accountId}`);
-      router.refresh();
     } catch (error) {
       toast.error(error.message || "Couldn't save the transaction");
     }

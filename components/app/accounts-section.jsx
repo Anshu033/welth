@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Plus, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -12,7 +11,6 @@ import { IconTile } from "./primitives";
 import { formatMoney } from "@/lib/format";
 
 export function AccountsSection({ accounts }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState(null);
 
@@ -26,7 +24,6 @@ export function AccountsSection({ accounts }) {
       const result = await updateDefaultAccount(account.id);
       if (result.success) {
         toast.success(`${account.name} is now your default account`);
-        router.refresh();
       } else {
         toast.error(result.error || "Couldn't update the default account");
       }

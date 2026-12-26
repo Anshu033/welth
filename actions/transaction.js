@@ -232,7 +232,11 @@ export async function scanReceipt(formData) {
 
   try {
     await enforceRateLimit(userId);
-    const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash" });
+    // Reading a receipt needs no long reasoning, so ask for the fastest level.
+    const model = genAI.getGenerativeModel({
+      model: "gemini-3.5-flash",
+      generationConfig: { thinkingConfig: { thinkingLevel: "minimal" } },
+    });
 
     // Convert File to ArrayBuffer
     const arrayBuffer = await file.arrayBuffer();

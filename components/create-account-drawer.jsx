@@ -1,7 +1,6 @@
 "use client";
 
 import { cloneElement, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -14,7 +13,6 @@ import { createAccount } from "@/actions/dashboard";
 import { accountSchema } from "@/app/lib/schema";
 
 const CreateAccountDrawer = ({ children }) => {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const { register, handleSubmit, formState: { errors, isSubmitting }, setValue, watch, reset } = useForm({
     resolver: zodResolver(accountSchema),
@@ -27,7 +25,6 @@ const CreateAccountDrawer = ({ children }) => {
       toast.success("Account created");
       reset();
       setOpen(false);
-      router.refresh();
     } catch (error) {
       toast.error(error.message || "Failed to create account");
     }

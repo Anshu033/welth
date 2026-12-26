@@ -137,7 +137,6 @@ export function ReceiptScannerView({ accounts }) {
         toast.success("Transaction saved");
         discard();
         router.push("/transactions");
-        router.refresh();
       }
     } catch (error) {
       toast.error(error.message || "Couldn't save the transaction");

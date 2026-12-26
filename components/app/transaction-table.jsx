@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp, Download, Pencil,
   RefreshCw, Search, Trash2, TrendingUp, X,
@@ -33,7 +32,6 @@ const csvCell = (value) => {
 };
 
 export function TransactionTable({ transactions, accounts, initial = {}, showSummary = true }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
   const [type, setType] = useState("");
@@ -101,7 +99,6 @@ export function TransactionTable({ transactions, accounts, initial = {}, showSum
         toast.success(ids.length === 1 ? "Transaction deleted" : `${ids.length} transactions deleted`);
         setSelected([]);
         setConfirm(null);
-        router.refresh();
       } else {
         toast.error(result.error || "Couldn't delete");
       }
