@@ -1,14 +1,13 @@
 "use server";
 
+import { askGemini, GeminiError } from "@/lib/gemini";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import aj from "@/lib/arcjet";
 import { request } from "@arcjet/next";
 import { transactionSchema } from "@/app/lib/schema";
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 const SCAN_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
 // Vercel rejects request bodies above ~4.5 MB, so stay safely under it.
@@ -232,12 +231,6 @@ export async function scanReceipt(formData) {
 
   try {
     await enforceRateLimit(userId);
-    // Reading a receipt needs no long reasoning, so ask for the fastest level.
-    const model = genAI.getGenerativeModel({
-      model: "gemini-3.5-flash",
-      generationConfig: { thinkingConfig: { thinkingLevel: "minimal" } },
-    });
-
     // Convert File to ArrayBuffer
     const arrayBuffer = await file.arrayBuffer();
     // Convert ArrayBuffer to Base64
@@ -266,7 +259,7 @@ export async function scanReceipt(formData) {
       If its not a recipt, return an empty object
     `;
 
-    const result = await model.generateContent([
+    const text = await askGemini([
       {
         inlineData: {
           data: base64String,
@@ -276,11 +269,7 @@ export async function scanReceipt(formData) {
       prompt,
     ]);
 
-    const response = await result.response;
-    const text = response.text();
-    const cleanedText = text.replace(/```(?:json)?\n?/g, "").trim();
-
-    const data = JSON.parse(cleanedText);
+    const data = JSON.parse(text);
     const amount = parseFloat(data.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
       return { error: "No receipt total found. Try a clearer photo." };
@@ -297,6 +286,7 @@ export async function scanReceipt(formData) {
     };
   } catch (error) {
     console.error("Error scanning receipt:", error);
+    if (error instanceof GeminiError) return { error: error.message };
     return { error: "Couldn't read that receipt. Please try again." };
   }
 }
