@@ -287,7 +287,8 @@ export async function scanReceipt(formData) {
   } catch (error) {
     console.error("Error scanning receipt:", error);
     if (error instanceof GeminiError) return { error: error.message };
-    return { error: "Couldn't read that receipt. Please try again." };
+    // The error type helps tell a bad photo (SyntaxError) from a blocked request.
+    return { error: `Couldn't read that receipt (${error.name}). Please try again.` };
   }
 }
 

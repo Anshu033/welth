@@ -45,7 +45,7 @@ const ago = (iso) => {
   return `${Math.floor(minutes / 1440)} d ago`;
 };
 
-export function InsightsView({ userKey, suggestions, patterns, excess, health, count, accountCount }) {
+export function InsightsView({ userKey, suggestions, patterns, excess, health, overBudget, count, accountCount }) {
   const [pending, startTransition] = useTransition();
   const [ai, setAi] = useState(null);
   const [dismissed, setDismissed] = useState([]);
@@ -98,7 +98,9 @@ export function InsightsView({ userKey, suggestions, patterns, excess, health, c
             {ai ? `AI analysis • Updated ${ago(ai.generatedAt)}` : "Spending analysis"}
           </Pill>
           <h2 className="text-headline-lg">
-            {excess > 0 ? (
+            {overBudget > 0 ? (
+              <>You&apos;re <span className="font-mono text-gold">{formatMoney(overBudget)}</span> over your monthly budget</>
+            ) : excess > 0 ? (
               <><span className="font-mono text-gold">{formatMoney(excess)}</span> of this month&apos;s spending is above your caps or usual levels</>
             ) : count ? (
               "Your spending is within your caps and usual levels"

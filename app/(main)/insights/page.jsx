@@ -21,6 +21,7 @@ export default async function InsightsPage() {
       userKey={data.user.email}
       {...buildInsights(data)}
       health={health}
+      overBudget={data.budget > 0 ? Math.max(0, data.budgetSpent - data.budget) : 0}
       count={data.transactions.length}
       accountCount={data.accounts.length}
     />
